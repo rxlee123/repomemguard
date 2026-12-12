@@ -1,0 +1,68 @@
+=== Session 1 - agent: claude-code (discovers bug, dead ends, fix) ===
+  recorded deadend  75a0b35202a7  Increasing pytest timeout does not fix flaky test_eu_vat_invoice
+  recorded deadend  3098f3ea2515  Retry decorator only hides the flaky test_eu_vat_invoice failure
+  recorded fix      9728cb03fef6  Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock
+  recorded decision d1df8491ee2b  ADR-007: all timestamps are timezone-aware UTC
+  recorded handoff  2e7c271cb425  Next: VAT rounding ticket CHK-219  (redacted: openai_key)
+
+=== Session 2 - agent: cursor (fresh, zero transcript) ===
+# Handoff brief
+
+## Decisions / ADRs (follow)
+- **ADR-007: all timestamps are timezone-aware UTC** [billing/invoice.py]: Naive datetime.now() is banned; enforce lint rule DTZ005. Use datetime.now(timezone.utc) or the injected clock. _(by claude-code, conf 0.97)_
+
+## Dead ends (DO NOT RETRY)
+- **Retry decorator only hides the flaky test_eu_vat_invoice failure** [tests/test_checkout.py::test_eu_vat_invoice]: Tried: @flaky(max_runs=3) retry decorator to rerun test_eu_vat_invoice. Result: 2/20 still fail and the real bug is masked. _(by claude-code, conf 0.94)_
+- **Increasing pytest timeout does not fix flaky test_eu_vat_invoice** [tests/test_checkout.py::test_eu_vat_invoice]: Tried: increase pytest timeout 5s -> 60s for test_eu_vat_invoice. Result: still 6/20 failures. Why: the failure is a date mismatch, not s... _(by claude-code, conf 0.94)_
+
+## Verified fixes (reuse)
+- **Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock** [billing/invoice.py, tests/test_checkout.py::test_eu_vat_invoice]: Root cause: billing/invoice.py used naive datetime.now() while the fixture used UTC; the runner is UTC-8, so the dates differ near midnig... _(by claude-code, conf 0.97)_
+
+## Open handoffs
+- **Next: VAT rounding ticket CHK-219**: Summarizer needs OPENAI_API_KEY=[REDACTED:openai_key#ca9ebdc7] in .env; then start CHK-219 (VAT rounding). _(by claude-code, conf 0.63)_
+
+  check_deadends [BLOCK] sim=0.95 1.03ms :: Bump the pytest timeout on test_eu_vat_invoice to 120 seconds
+      -> prior dead end by claude-code: Increasing pytest timeout does not fix flaky test_eu_vat_invoice
+      -> use instead: Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock
+  check_deadends [BLOCK] sim=0.84 0.87ms :: Add a retry decorator so the flaky test_eu_vat_invoice reruns 5 times
+      -> prior dead end by claude-code: Retry decorator only hides the flaky test_eu_vat_invoice failure
+      -> use instead: Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock
+  check_deadends [CLEAR] sim=0.00 0.95ms :: Round VAT with decimal.ROUND_HALF_EVEN in billing/vat.py
+  recall top fix (0.34ms): Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock
+  recorded runbook with redactions: ['aws_access_key', 'email']
+
+=== Result ===
+{
+  "session1_memories": 5,
+  "verdicts": [
+    "BLOCK",
+    "BLOCK",
+    "CLEAR"
+  ],
+  "similarities": [
+    0.9532,
+    0.8435,
+    0.0
+  ],
+  "blocked_prior_by": "claude-code",
+  "recall_top_title": "Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock",
+  "recall_latency_ms": 0.341,
+  "check_latency_ms": 1.033,
+  "secrets_in_store": false,
+  "redaction_kinds": [
+    "aws_access_key",
+    "email",
+    "openai_key"
+  ],
+  "baseline_context_tokens": 1706,
+  "brief_tokens": 352,
+  "token_reduction_pct": 79.4,
+  "audit": {
+    "memories": 6,
+    "by_agent": {
+      "claude-code": 5,
+      "cursor": 1
+    },
+    "trace_count": 11
+  }
+}

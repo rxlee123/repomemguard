@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repomemguard"
+version = "0.1.0"
+description = "Cross-session engineering memory for coding agents on Meko: dead-end guard, ADR recall, secret-safe handoffs, MCP server."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+authors = [{ name = "RannyX" }]
+
+[project.scripts]
+rmg = "repomemguard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
