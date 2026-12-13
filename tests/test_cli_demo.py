@@ -1,3 +1,4 @@
+import gc
 import io
 import json
 import os
@@ -13,6 +14,8 @@ from repomemguard.demo import run_demo
 class DemoTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Finalize SQLite connections left by earlier CLI tests before timing the demo.
+        gc.collect()
         with tempfile.TemporaryDirectory() as d:
             cls.report = run_demo(os.path.join(d, "demo.db"), quiet=True)
 
