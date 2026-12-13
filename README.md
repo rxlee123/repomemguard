@@ -1,5 +1,9 @@
 # RepoMemGuard
 
+[![Glama](https://glama.ai/mcp/servers/@rxlee123/repomemguard/badges/score.svg)](https://glama.ai/mcp/servers/@rxlee123/repomemguard)
+
+[Glama server page](https://glama.ai/mcp/servers/@rxlee123/repomemguard)
+
 **Coding agents stop repeating each other's failed fixes.** RepoMemGuard is a cross-session, cross-agent engineering memory built on the **Meko Context Engine** (by YugabyteDB). It records architecture decisions, dead ends, verified fixes, runbooks, and handoffs. Before any agent (Claude Code, Cursor, or Codex) tries a fix, RepoMemGuard checks whether another agent already proved that fix fails. Every credential and email is redacted before it reaches shared memory.
 
 Built for **ContextCon: Remember Everything**, Challenge 01 "One Memory, Every Coding Agent".
