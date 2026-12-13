@@ -16,6 +16,12 @@ Built for **ContextCon: Remember Everything**, Challenge 01 "One Memory, Every C
                  └────────────────┘
 ```
 
+## Glama listing
+
+[![rxlee123/repomemguard MCP server](https://glama.ai/mcp/servers/rxlee123/repomemguard/badges/score.svg)](https://glama.ai/mcp/servers/rxlee123/repomemguard)
+
+Deploy or inspect the server from its Glama listing, or try it without installing anything in the [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ## Why
 Each agent session starts from zero. In Session 1 an agent spends 40 minutes learning that "increase the timeout" and "add a retry decorator" do **not** fix a flaky test. In Session 2 a different agent tries both again. RepoMemGuard turns those lessons into typed, decaying, provenance-tagged memories in one Meko datapack that every agent shares.
 
