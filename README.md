@@ -27,10 +27,10 @@ Each agent session starts from zero. In Session 1 an agent spends 40 minutes lea
 
 ## Official MCP Registry and Docker
 
-Official MCP Registry ID: `io.github.rxlee123/repomemguard` (image: `ghcr.io/rxlee123/repomemguard:1.0.2`). Configure a local MCP client with this one-line entry:
+Official MCP Registry ID: `io.github.rxlee123/repomemguard` (image: `ghcr.io/rxlee123/repomemguard:1.0.3`). Configure a local MCP client with this one-line entry:
 
 ```json
-{"mcpServers":{"repomemguard":{"command":"docker","args":["run","--rm","-i","-e","MEKO_API_KEY","-e","MEKO_DATAPACK_ID","ghcr.io/rxlee123/repomemguard:1.0.2"]}}
+{"mcpServers":{"repomemguard":{"command":"docker","args":["run","--rm","-i","-e","MEKO_API_KEY","-e","MEKO_DATAPACK_ID","ghcr.io/rxlee123/repomemguard:1.0.3"]}}
 ```
 
 Explore the [RannyX tools](https://rxlee123.github.io/tools/), [services](https://rxlee123.github.io/#services), and the [$39 RannyX Suite](https://rxlee3.gumroad.com/l/qklfjg).
