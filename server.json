@@ -7,11 +7,11 @@
     "url": "https://github.com/rxlee123/repomemguard",
     "source": "github"
   },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/rxlee123/repomemguard:1.0.3",
+      "identifier": "ghcr.io/rxlee123/repomemguard:1.0.4",
       "runtimeHint": "docker",
       "transport": { "type": "stdio" },
       "runtimeArguments": [

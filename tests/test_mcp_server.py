@@ -24,7 +24,7 @@ class MCPServerTests(unittest.TestCase):
             result = call(self.srv, 1, "initialize", {"protocolVersion": version})["result"]
             self.assertEqual(result["protocolVersion"], version)
             self.assertIs(result["capabilities"]["tools"]["listChanged"], False)
-            self.assertEqual(result["serverInfo"]["version"], "1.0.3")
+            self.assertEqual(result["serverInfo"]["version"], "1.0.4")
         r = call(self.srv, 2, "initialize", {"protocolVersion": "1999-01-01"})
         self.assertEqual(r["result"]["protocolVersion"], "2025-11-25")
         self.assertEqual(r["result"]["serverInfo"]["name"], "repomemguard")

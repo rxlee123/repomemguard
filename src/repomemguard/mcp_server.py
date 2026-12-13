@@ -16,54 +16,96 @@ from .records import KINDS, RecordError
 
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
-_STR_LIST = {"type": "array", "items": {"type": "string"}}
-
-# Queries leave operational traces but do not mutate engineering memories.
-# All tools can access a remote Meko datapack.
+# Reads can leave operational traces without changing engineering memories.
 _QUERY = {"readOnlyHint": True, "destructiveHint": False,
           "idempotentHint": True, "openWorldHint": True}
 
+
+def _field(kind, description, example, **constraints):
+    return {"type": kind, "description": description, "examples": [example], **constraints}
+
+
+def _strings(description, item_description, example, **constraints):
+    return _field("array", description, [example],
+                  items=_field("string", item_description, example, **constraints))
+
+
+def _tool(name, description, properties, required=None):
+    example = {key: field["examples"][0] for key, field in properties.items()}
+    schema = {"type": "object", "properties": properties, "examples": [example]}
+    if required:
+        schema["required"] = required
+    annotations = _QUERY.copy()
+    if name == "memory_record":
+        annotations.update(readOnlyHint=False, idempotentHint=False)
+    return {"name": name, "description": description, "annotations": annotations,
+            "inputSchema": schema}
+
+
 TOOLS = [
-    {
-        "name": "memory_record",
-        "annotations": {**_QUERY, "readOnlyHint": False, "idempotentHint": False},
-        "description": "Persist an engineering memory (decision/ADR, dead end, fix, runbook, handoff, standard) "
-                       "to the shared datapack. Secrets and PII are redacted before anything is stored.",
-        "inputSchema": {"type": "object", "required": ["kind", "title"], "properties": {
-            "kind": {"type": "string", "enum": list(KINDS)}, "title": {"type": "string"},
-            "body": {"type": "string"}, "tags": _STR_LIST, "files": _STR_LIST,
-            "confidence": {"type": "number", "minimum": 0, "maximum": 1}, "related": _STR_LIST}},
-    },
-    {
-        "name": "memory_recall",
-        "annotations": _QUERY,
-        "description": "Ranked recall of prior engineering memory, with provenance and confidence decay.",
-        "inputSchema": {"type": "object", "required": ["query"], "properties": {
-            "query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50},
-            "kinds": {"type": "array", "items": {"type": "string", "enum": list(KINDS)}}, "files": _STR_LIST}},
-    },
-    {
-        "name": "memory_check_deadends",
-        "annotations": _QUERY,
-        "description": "Call BEFORE trying a fix. Returns BLOCK/WARN/CLEAR if any agent already proved "
-                       "this approach fails, plus the known working fix.",
-        "inputSchema": {"type": "object", "required": ["proposal"], "properties": {
-            "proposal": {"type": "string"}, "files": _STR_LIST}},
-    },
-    {
-        "name": "memory_handoff_brief",
-        "annotations": _QUERY,
-        "description": "Compact markdown brief of standards, decisions, dead ends, and fixes for a new session.",
-        "inputSchema": {"type": "object", "properties": {
-            "topic": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}},
-    },
-    {
-        "name": "memory_audit",
-        "annotations": _QUERY,
-        "description": "Audit memory hygiene: counts by kind and agent, redaction events (fingerprints only), "
-                       "stale memories, and the trace count.",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
+    _tool(
+        "memory_record",
+        "Persist a new engineering memory in the configured local store or shared Meko datapack. "
+        "For example, save a failed cache change as a deadend with supporting evidence. "
+        "Repeated calls can create duplicates. Omit sensitive data even with automatic redaction. "
+        "Returns id, kind, stored_title and redactions. Use memory_recall to search first.",
+        {
+            "kind": _field("string", "Category used for filtering and confidence decay.", "deadend", enum=list(KINDS)),
+            "title": _field("string", "Short, searchable summary of the outcome.", "Disabling cache increased latency"),
+            "body": _field("string", "Context, evidence and follow-up steps.", "Median latency doubled in staging."),
+            "tags": _strings("Searchable labels for this memory.", "One topic or component.", "cache"),
+            "files": _strings("Files affected by this finding.", "One repository path.", "src/cache.py"),
+            "confidence": _field("number", "Initial confidence from 0 to 1 before age decay. Defaults to 0.8.",
+                                 0.9, minimum=0, maximum=1),
+            "related": _strings("Links to other memories, such as a verified fix.", "One related memory ID.", "fix-42"),
+        },
+        ["kind", "title"],
+    ),
+    _tool(
+        "memory_recall",
+        "Search existing memories without adding a record. For example, look up cache latency "
+        "and restrict results to dead ends. Returns ranked results with provenance, scores and "
+        "effective confidence. Use memory_check_deadends for a verdict on a specific proposal.",
+        {
+            "query": _field("string", "Keywords or a question describing the context to retrieve.", "cache latency"),
+            "limit": _field("integer", "Maximum results from 1 to 50. Defaults to 5.", 5, minimum=1, maximum=50),
+            "kinds": _strings("Restrict results to these categories. Omit for all kinds.",
+                              "One stored memory category.", "deadend", enum=list(KINDS)),
+            "files": _strings("Boost records sharing these paths without excluding others.",
+                              "Exact path used when recording a memory.", "src/cache.py"),
+        },
+        ["query"],
+    ),
+    _tool(
+        "memory_check_deadends",
+        "Before trying a change, compare it with recorded failures. For example, check whether "
+        "disabling the cache failed before. Returns an advisory BLOCK, WARN or CLEAR verdict, "
+        "top_similarity, matches and known_fixes. CLEAR cannot guarantee success. This check "
+        "neither runs the change nor records a new failure.",
+        {
+            "proposal": _field("string", "Concrete approach to compare with past dead ends.", "Disable cache to reduce latency"),
+            "files": _strings("Overlapping files increase similarity to previous failures.",
+                              "One repository path the proposal would change.", "src/cache.py"),
+        },
+        ["proposal"],
+    ),
+    _tool(
+        "memory_handoff_brief",
+        "Prepare a Markdown summary for a new session. Pass a topic such as cache latency to "
+        "focus the brief, or omit it for a general handoff. Returns brief, items and an estimated "
+        "tokens count. To persist a handoff, call memory_record with kind handoff separately.",
+        {
+            "topic": _field("string", "Search phrase for selecting relevant memories.", "cache latency"),
+            "limit": _field("integer", "Maximum items per section from 1 to 50. Defaults to 8.", 3, minimum=1, maximum=50),
+        },
+    ),
+    _tool(
+        "memory_audit",
+        "Call with {} to inspect memory hygiene across the store. Returns memories, by_kind "
+        "and by_agent counts, stale entries, redaction_events with fingerprints, repeated_leaks "
+        "and trace_count. It does not delete stale records. Use memory_recall for topic searches.",
+        {},
+    ),
 ]
 
 
