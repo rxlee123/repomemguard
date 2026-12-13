@@ -141,7 +141,9 @@ class MekoMCPClient:
                 payload = json.loads(joined) if joined else {}
             except json.JSONDecodeError:
                 payload = {"text": joined}
-        if res.get("isError") or (isinstance(payload, dict) and payload.get("error")):
+        error_detail = (isinstance(payload, dict) and isinstance(payload.get("detail"), dict)
+                        and any(key in payload["detail"] for key in ("error", "code", "message")))
+        if res.get("isError") or (isinstance(payload, dict) and (payload.get("error") or error_detail)):
             raise MekoError(f"{name} failed: {json.dumps(payload)[:300]}")
         return payload
 

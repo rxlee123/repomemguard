@@ -19,6 +19,16 @@ Built for **ContextCon: Remember Everything**, Challenge 01 "One Memory, Every C
 ## Why
 Each agent session starts from zero. In Session 1 an agent spends 40 minutes learning that "increase the timeout" and "add a retry decorator" do **not** fix a flaky test. In Session 2 a different agent tries both again. RepoMemGuard turns those lessons into typed, decaying, provenance-tagged memories in one Meko datapack that every agent shares.
 
+## Official MCP Registry and Docker
+
+Official MCP Registry ID: `io.github.rxlee123/repomemguard` (image: `ghcr.io/rxlee123/repomemguard:1.0.0`). Configure a local MCP client with this one-line entry:
+
+```json
+{"mcpServers":{"repomemguard":{"command":"docker","args":["run","--rm","-i","-e","MEKO_API_KEY","-e","MEKO_DATAPACK_ID","ghcr.io/rxlee123/repomemguard:1.0.0"]}}
+```
+
+Explore the [RannyX tools](https://rxlee123.github.io/tools/), [services](https://rxlee123.github.io/#services), and the [$39 RannyX Suite](https://rxlee3.gumroad.com/l/qklfjg).
+
 ## MCP tools (stdio JSON-RPC 2.0)
 | Tool | What it does |
 |---|---|
@@ -81,7 +91,7 @@ Measured numbers. These are deterministic apart from latency, which is from one 
 The transcript is synthetic and scripted, so the replay is reproducible. Live-Meko latency includes the network round-trip to Meko and is not included in these numbers.
 
 ## Tests
-73 unit and integration tests (stdlib `unittest`, no dependencies). They cover redaction (15 secret/PII cases), scoring and decay, the engine, the MCP protocol (including a real stdio subprocess), the Meko Streamable-HTTP client against an in-process fake MCP server (JSON and SSE responses, 401 handling, session header), the CLI, and demo determinism.
+75 unit and integration tests (stdlib `unittest`, no dependencies). They cover redaction (15 secret/PII cases), scoring and decay, the engine, the MCP protocol (including a real stdio subprocess), the Meko Streamable-HTTP client against an in-process fake MCP server (JSON and SSE responses, 401 handling, session header, and distinction between error-shaped detail and a successful empty search), the CLI, and demo determinism.
 
 ## Design notes
 - **Redaction comes first.** The text is redacted before `memory_add`, so a raw secret never leaves the process. Fingerprints (`sha256[:8]`) let an auditor see that the same key leaked twice without storing the key.

@@ -15,6 +15,7 @@ KEY = "mko_tkn_testkey123456"
 class FakeMeko:
     def __init__(self, sse=False):
         self.sse = sse
+        self.search_response = None
         self.memories, self.calls, self.headers = [], [], []
         self.conversations, self.messages = {}, []
 
@@ -26,6 +27,8 @@ class FakeMeko:
                                   "agent_id": a.get("agent_id")})
             return {"results": [{"id": mid, "event": "ADD"}]}
         if name == "memory_search":
+            if self.search_response is not None:
+                return self.search_response
             q = set(a["query"].lower().split())
             hits = [m for m in self.memories if q & set(m["memory"].lower().split())]
             return {"results": [dict(m, score=0.5) for m in hits][: a.get("limit", 10)]}
@@ -137,6 +140,19 @@ class MekoBackendTests(unittest.TestCase):
         self.assertEqual(names.count("conversation_add_message"), 2)
         self.assertIn("track_token_usage", names)
         self.assertEqual(len({m["seed"] for m in self.fake.messages}), 2)
+
+    def test_search_error_shaped_detail_is_not_treated_as_no_results(self):
+        for detail in ({"error": "datapack unavailable"}, {"code": "quota_exceeded"},
+                       {"message": "search failed"}):
+            with self.subTest(detail=detail):
+                self.fake.search_response = {"detail": detail}
+                with self.assertRaises(MekoError):
+                    self.eng().recall("anything")
+
+    def test_search_empty_results_is_a_successful_empty_search(self):
+        self.fake.search_response = {"results": []}
+        out = self.eng().recall("anything")
+        self.assertEqual(out["results"], [])
 
     def test_cross_agent_deadend_block_via_meko(self):
         self.eng("claude-code", "s1").record("deadend", "increase timeout does not fix flaky checkout test",

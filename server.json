@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rxlee123/repomemguard",
+  "description": "Cross-session engineering memory and dead-end prevention for coding agents",
+  "title": "RepoMemGuard",
+  "repository": {
+    "url": "https://github.com/rxlee123/repomemguard",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/rxlee123/repomemguard:1.0.0",
+      "runtimeHint": "docker",
+      "transport": { "type": "stdio" },
+      "runtimeArguments": [
+        { "type": "positional", "value": "run", "valueHint": "docker-subcommand" },
+        { "type": "named", "name": "--rm" },
+        { "type": "named", "name": "-i" }
+      ]
+    }
+  ]
+}

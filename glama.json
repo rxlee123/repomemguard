@@ -1,0 +1,8 @@
+{
+  "name": "repomemguard",
+  "description": "Cross-session engineering memory and dead-end prevention for coding agents",
+  "repository": "https://github.com/rxlee123/repomemguard",
+  "runtime": "docker",
+  "command": "docker",
+  "args": ["run", "--rm", "-i", "ghcr.io/rxlee123/repomemguard:1.0.0"]
+}
