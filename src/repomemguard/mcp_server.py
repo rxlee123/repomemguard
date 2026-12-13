@@ -14,13 +14,19 @@ from . import __version__
 from .engine import RepoMemGuard
 from .records import KINDS, RecordError
 
-SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
 _STR_LIST = {"type": "array", "items": {"type": "string"}}
+
+# Queries leave operational traces but do not mutate engineering memories.
+# All tools can access a remote Meko datapack.
+_QUERY = {"readOnlyHint": True, "destructiveHint": False,
+          "idempotentHint": True, "openWorldHint": True}
 
 TOOLS = [
     {
         "name": "memory_record",
+        "annotations": {**_QUERY, "readOnlyHint": False, "idempotentHint": False},
         "description": "Persist an engineering memory (decision/ADR, dead end, fix, runbook, handoff, standard) "
                        "to the shared datapack. Secrets and PII are redacted before anything is stored.",
         "inputSchema": {"type": "object", "required": ["kind", "title"], "properties": {
@@ -30,6 +36,7 @@ TOOLS = [
     },
     {
         "name": "memory_recall",
+        "annotations": _QUERY,
         "description": "Ranked recall of prior engineering memory, with provenance and confidence decay.",
         "inputSchema": {"type": "object", "required": ["query"], "properties": {
             "query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50},
@@ -37,6 +44,7 @@ TOOLS = [
     },
     {
         "name": "memory_check_deadends",
+        "annotations": _QUERY,
         "description": "Call BEFORE trying a fix. Returns BLOCK/WARN/CLEAR if any agent already proved "
                        "this approach fails, plus the known working fix.",
         "inputSchema": {"type": "object", "required": ["proposal"], "properties": {
@@ -44,12 +52,14 @@ TOOLS = [
     },
     {
         "name": "memory_handoff_brief",
+        "annotations": _QUERY,
         "description": "Compact markdown brief of standards, decisions, dead ends, and fixes for a new session.",
         "inputSchema": {"type": "object", "properties": {
             "topic": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}},
     },
     {
         "name": "memory_audit",
+        "annotations": _QUERY,
         "description": "Audit memory hygiene: counts by kind and agent, redaction events (fingerprints only), "
                        "stale memories, and the trace count.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -105,12 +115,16 @@ class StdioMCPServer:
             if name not in {t["name"] for t in TOOLS}:
                 return _err(mid, -32602, f"Unknown tool: {name}")
             try:
-                result = self._call(name, params.get("arguments") or {})
+                args = params.get("arguments", {})
+                if not isinstance(args, dict):
+                    raise TypeError("arguments must be an object")
+                result = self._call(name, args)
+                failed = False
             except (KeyError, TypeError, ValueError, RecordError) as exc:
-                text = f"{type(exc).__name__}: {exc}"
-                return _ok(mid, {"content": [{"type": "text", "text": text}], "isError": True})
+                result = {"error": f"{type(exc).__name__}: {exc}"}
+                failed = True
             return _ok(mid, {"content": [{"type": "text", "text": json.dumps(result, sort_keys=True)}],
-                             "structuredContent": result, "isError": False})
+                             "structuredContent": result, "isError": failed})
         return _err(mid, -32601, f"Method not found: {method}")
 
     def serve(self, stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout) -> None:

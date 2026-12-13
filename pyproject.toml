@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repomemguard"
-version = "1.0.1"
+version = "1.0.2"
 description = "Cross-session engineering memory for coding agents on Meko: dead-end guard, ADR recall, secret-safe handoffs, MCP server."
 readme = "README.md"
 license = { text = "MIT" }

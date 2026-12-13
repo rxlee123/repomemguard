@@ -20,14 +20,24 @@ class MCPServerTests(unittest.TestCase):
         self.srv = StdioMCPServer(engine())
 
     def test_initialize_negotiates_version(self):
-        r = call(self.srv, 1, "initialize", {"protocolVersion": "2025-03-26"})
-        self.assertEqual(r["result"]["protocolVersion"], "2025-03-26")
+        for version in ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"):
+            result = call(self.srv, 1, "initialize", {"protocolVersion": version})["result"]
+            self.assertEqual(result["protocolVersion"], version)
+            self.assertIs(result["capabilities"]["tools"]["listChanged"], False)
+            self.assertEqual(result["serverInfo"]["version"], "1.0.2")
         r = call(self.srv, 2, "initialize", {"protocolVersion": "1999-01-01"})
-        self.assertEqual(r["result"]["protocolVersion"], "2025-06-18")
+        self.assertEqual(r["result"]["protocolVersion"], "2025-11-25")
         self.assertEqual(r["result"]["serverInfo"]["name"], "repomemguard")
 
     def test_tools_list_has_five_tools(self):
-        names = {t["name"] for t in call(self.srv, 1, "tools/list")["result"]["tools"]}
+        tools = call(self.srv, 1, "tools/list")["result"]["tools"]
+        for tool in tools:
+            query = tool["name"] != "memory_record"
+            self.assertEqual(tool["annotations"], {
+                "readOnlyHint": query, "idempotentHint": query,
+                "destructiveHint": False, "openWorldHint": True})
+            self.assertEqual(tool["inputSchema"]["type"], "object")
+        names = {t["name"] for t in tools}
         self.assertEqual(names, {"memory_record", "memory_recall", "memory_check_deadends",
                                  "memory_handoff_brief", "memory_audit"})
 
@@ -45,7 +55,14 @@ class MCPServerTests(unittest.TestCase):
 
     def test_tool_error_is_reported_not_raised(self):
         r = call(self.srv, 1, "tools/call", {"name": "memory_record", "arguments": {"kind": "bogus", "title": "t"}})
-        self.assertTrue(r["result"]["isError"])
+        self.assertIs(r["result"]["isError"], True)
+        self.assertIn("error", r["result"]["structuredContent"])
+        audit = call(self.srv, 2, "tools/call", {"name": "memory_audit"})
+        self.assertIs(audit["result"]["isError"], False)
+        for response in (r, audit):
+            result = response["result"]
+            self.assertIsInstance(result["structuredContent"], dict)
+            self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
 
     def test_record_then_check_via_tools(self):
         call(self.srv, 1, "tools/call", {"name": "memory_record", "arguments": {
