@@ -17,6 +17,8 @@ class FakeMeko:
         self.sse = sse
         self.search_response = None
         self.memories, self.calls, self.headers = [], [], []
+        self.require_conversation = False
+        self.nested_result = False
         self.conversations, self.messages = {}, []
 
     def tool(self, name, a):
@@ -67,9 +69,33 @@ def make_server(fake):
             if msg["method"] == "initialize":
                 result = {"protocolVersion": "2025-06-18", "serverInfo": {"name": "fake-meko"}, "capabilities": {}}
             elif msg["method"] == "tools/call":
-                payload = fake.tool(msg["params"]["name"], msg["params"]["arguments"])
-                result = {"content": [{"type": "text", "text": json.dumps(payload)}],
+                name, arguments = msg["params"]["name"], msg["params"]["arguments"]
+                if fake.require_conversation and name in {"memory_add", "memory_search", "memory_get_all"} and not arguments.get("conversation_id"):
+                    payload = {"error": "conversation_id required"}
+                else:
+                    payload = fake.tool(name, arguments)
+                structured = {"result": json.dumps(payload)} if fake.nested_result else payload
+                result = {"structuredContent": structured,
+                          "content": [{"type": "text", "text": json.dumps(payload)}],
                           "isError": "error" in payload}
+            elif msg["method"] == "tools/list":
+                result = {"tools": [
+                    {"name": "memory_add", "inputSchema": {"properties": {
+                        "text": {}, "content": {}, "agent_id": {}, "run_id": {}, "metadata": {},
+                        "datapack_id": {}, "workspace": {}, "memory_type": {}, "confidence": {}, "conversation_id": {},
+                    }}},
+                    {"name": "memory_search", "inputSchema": {"properties": {
+                        "query": {}, "limit": {}, "datapack_id": {}, "workspace": {}, "agent_id": {}, "conversation_id": {},
+                    }}},
+                    {"name": "memory_get_all", "inputSchema": {"properties": {"page": {}, "page_size": {}, "datapack_id": {}, "agent_id": {}, "conversation_id": {}}}},
+                    {"name": "conversation_create", "inputSchema": {"properties": {
+                        "agent_id": {}, "session_id": {}, "datapack_id": {}, "title": {},
+                    }}},
+                    {"name": "conversation_add_message", "inputSchema": {"properties": {
+                        "conversation_id": {}, "agent_id": {}, "datapack_id": {}, "input": {}, "output": {},
+                        "reasoning": {}, "plan": {}, "seed": {},
+                    }}},
+                ]}
             else:
                 result = {"tools": []}
             body = json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result})
@@ -138,8 +164,20 @@ class MekoBackendTests(unittest.TestCase):
         names = [c[0] for c in self.fake.calls]
         self.assertEqual(names.count("conversation_create"), 1)
         self.assertEqual(names.count("conversation_add_message"), 2)
-        self.assertIn("track_token_usage", names)
+        # Local OSS Meko omits token-usage tracking; the trace still persists.
+        self.assertNotIn("track_token_usage", names)
         self.assertEqual(len({m["seed"] for m in self.fake.messages}), 2)
+
+    def test_nested_string_result_and_conversation_required(self):
+        self.fake.require_conversation = True
+        self.fake.nested_result = True
+        e = self.eng()
+        e.record("fix", "conversation wrapper works", "b")
+        self.assertTrue(e.recall("conversation wrapper")["results"])
+        self.assertGreaterEqual(e.audit()["memories"], 1)
+        self.assertTrue(self.fake.conversations)
+        memory_calls = [a for name, a in self.fake.calls if name in {"memory_add", "memory_search", "memory_get_all"}]
+        self.assertTrue(all(a.get("conversation_id") for a in memory_calls))
 
     def test_search_error_shaped_detail_is_not_treated_as_no_results(self):
         for detail in ({"error": "datapack unavailable"}, {"code": "quota_exceeded"},

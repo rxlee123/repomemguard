@@ -8,19 +8,13 @@ Built for **ContextCon: Remember Everything**, Challenge 01 "One Memory, Every C
  Claude Code ─┐                      ┌─────────────── Meko datapack (shared) ───────────────┐
  Cursor ──────┼─ MCP stdio ─► rmg ───┤ memory_add / memory_search / memory_get_all          │
  Codex ───────┘   5 tools     │      │ conversation_create / conversation_add_message (trace)│
-                              │      │ track_token_usage                                     │
+                              │      │ optional track_token_usage (when server supports it)  │
                  ┌────────────┴───┐  └──────────── YugabyteDB: SQL · vector · full-text ────┘
                  │ redact() FIRST │
                  │ BM25 + decay   │  local SQLite: redaction audit log + tool traces
                  │ dead-end guard │  (also the full offline backend for judging, no account)
                  └────────────────┘
 ```
-
-## Glama listing
-
-[![rxlee123/repomemguard MCP server](https://glama.ai/mcp/servers/rxlee123/repomemguard/badges/score.svg)](https://glama.ai/mcp/servers/rxlee123/repomemguard)
-
-Deploy or inspect the server from its Glama listing, or try it without installing anything in the [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ## Why
 Each agent session starts from zero. In Session 1 an agent spends 40 minutes learning that "increase the timeout" and "add a retry decorator" do **not** fix a flaky test. In Session 2 a different agent tries both again. RepoMemGuard turns those lessons into typed, decaying, provenance-tagged memories in one Meko datapack that every agent shares.
@@ -52,7 +46,7 @@ Explore the [RannyX tools](https://rxlee123.github.io/tools/), [services](https:
 | `memory_search` | Pulls candidates through Meko's hybrid semantic, keyword, and entity search. RepoMemGuard then re-ranks them with decay and dead-end similarity. |
 | `memory_get_all` | Paged listing for briefs and audits |
 | `conversation_create` / `conversation_add_message` | Every tool call is mirrored into a per-session conversation with `reasoning` and a deterministic `seed`, so it appears in Meko's decision traces |
-| `track_token_usage` | Attributes the context tokens each tool returns |
+| `track_token_usage` | Attributes context tokens when the connected Meko server exposes this optional tool; local OSS builds may omit it. |
 
 ## Quick start (offline, no account; this is what the tests and demo use)
 ```bash
@@ -63,7 +57,7 @@ python -m unittest discover -s tests -t .
 ```
 
 ## Live Meko setup
-1. Create a free account at https://cloud.mekodata.ai/signup (the Free plan needs no credit card). You can also run open-source Meko locally with `curl -fsSL https://mekodata.ai/install.sh | sh`, which serves MCP at `http://127.0.0.1:7778/mcp`.
+1. Create a free account at https://cloud.mekodata.ai/signup (the Free plan needs no credit card). You can also run open-source Meko locally with `curl -fsSL https://mekodata.ai/install.sh | sh`, which serves MCP at `http://127.0.0.1:7777/mcp`.
 2. Create a datapack and copy its ID. Create an API key in **Settings > API Keys**.
 3. Export the settings and use the Meko backend:
 ```bash

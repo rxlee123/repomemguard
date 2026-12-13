@@ -129,11 +129,24 @@ class MekoMCPClient:
         self._ensure()
         return self.request("tools/list").get("tools", [])
 
+    def tool_names(self) -> set[str]:
+        return {tool.get("name", "") for tool in self.list_tools()}
+
     def call_tool(self, name: str, arguments: dict):
         self._ensure()
         args = {k: v for k, v in arguments.items() if v is not None}
+        # Tool contracts differ between Meko Cloud and local OSS. Restrict payloads
+        # to properties advertised by this server, avoiding invalid-argument failures.
+        tools = self.list_tools()
+        spec = next((t for t in tools if t.get("name") == name), None)
+        if spec is not None:
+            properties = spec.get("inputSchema", {}).get("properties")
+            if isinstance(properties, dict):
+                args = {k: v for k, v in args.items() if k in properties}
         res = self.request("tools/call", {"name": name, "arguments": args})
         payload = res.get("structuredContent")
+        # MCP implementations vary: structuredContent may wrap the actual tool
+        # result under `result`, encoded either as an object or JSON string.
         if payload is None:
             texts = [c.get("text", "") for c in res.get("content", []) if c.get("type") == "text"]
             joined = "\n".join(texts)
@@ -141,6 +154,20 @@ class MekoMCPClient:
                 payload = json.loads(joined) if joined else {}
             except json.JSONDecodeError:
                 payload = {"text": joined}
+        for _ in range(3):
+            if not isinstance(payload, dict) or "result" not in payload:
+                break
+            payload = payload["result"]
+            if isinstance(payload, str):
+                try:
+                    payload = json.loads(payload)
+                except json.JSONDecodeError:
+                    payload = {"text": payload}
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError:
+                payload = {"text": payload}
         error_detail = (isinstance(payload, dict) and isinstance(payload.get("detail"), dict)
                         and any(key in payload["detail"] for key in ("error", "code", "message")))
         if res.get("isError") or (isinstance(payload, dict) and (payload.get("error") or error_detail)):
@@ -183,17 +210,37 @@ class MekoBackend:
         self.datapack_id = datapack_id
         self._conversations: dict[str, str] = {}
 
+    def _conversation(self, session: str = "repomemguard", agent_id: str = "repomemguard") -> str:
+        conv = self._conversations.get(session)
+        if session in {"repomemguard-search", "repomemguard-audit"} and self._conversations:
+            return next(reversed(self._conversations.values()))
+        if conv is None:
+            payload = self.client.call_tool("conversation_create", {
+                "agent_id": agent_id, "session_id": session, "datapack_id": self.datapack_id,
+                "title": f"{TAG} session {session}",
+            })
+            conv = _first_id(payload) or session
+            self._conversations[session] = conv
+        return conv
+
     def add(self, rec: MemoryRecord) -> str:
-        payload = self.client.call_tool("memory_add", {
-            "text": rec.to_meko_text(), "agent_id": rec.agent_id, "run_id": rec.session_id,
-            "metadata": rec.to_metadata(), "datapack_id": self.datapack_id,
-        })
+        tool = "memory_add"
+        args = {
+            "content": rec.to_meko_text(), "workspace": self.datapack_id,
+            "metadata": rec.to_metadata(), "memory_type": rec.kind,
+            "confidence": rec.confidence, "agent_id": rec.agent_id,
+            "run_id": rec.session_id, "datapack_id": self.datapack_id,
+            "text": rec.to_meko_text(), "conversation_id": self._conversation(rec.session_id or "repomemguard", rec.agent_id),
+        }
+        # Local OSS Meko identifies its shared space as a workspace; Cloud versions
+        # use datapack_id. call_tool filters arguments to the live schema when known.
+        payload = self.client.call_tool(tool, args)
         return _first_id(payload) or rec.id
 
     def _to_records(self, items: list[dict]) -> list[MemoryRecord]:
         out = []
         for it in items:
-            text = it.get("memory") or it.get("text") or it.get("content") or ""
+            text = it.get("memory") or it.get("text") or it.get("content") or it.get("data") or ""
             rec = MemoryRecord.from_meko(text, it.get("metadata") or {}, agent_id=it.get("agent_id"),
                                          memory_id=it.get("id"))
             if rec is not None:
@@ -202,7 +249,9 @@ class MekoBackend:
 
     def search(self, query: str, limit: int = 50) -> list[MemoryRecord]:
         payload = self.client.call_tool("memory_search", {
-            "query": query, "limit": limit, "datapack_id": self.datapack_id, "agent_id": "repomemguard",
+            "query": query, "limit": limit, "workspace": self.datapack_id,
+            "datapack_id": self.datapack_id, "agent_id": "repomemguard",
+            "conversation_id": self._conversation("repomemguard-search", "repomemguard"),
         })
         return self._to_records(_results(payload))
 
@@ -212,6 +261,7 @@ class MekoBackend:
         while True:
             payload = self.client.call_tool("memory_get_all", {
                 "datapack_id": self.datapack_id, "page": page, "page_size": 100, "agent_id": "repomemguard",
+                "conversation_id": self._conversation("repomemguard-audit", "repomemguard"),
             })
             recs.extend(self._to_records(_results(payload)))
             total_pages = payload.get("total_pages", 1) if isinstance(payload, dict) else 1
@@ -230,20 +280,13 @@ class MekoBackend:
     def trace(self, event: dict) -> None:
         """Mirror a tool call into a Meko conversation so it appears in the portal's decision traces."""
         session = event["session_id"]
-        conv = self._conversations.get(session)
-        if conv is None:
-            payload = self.client.call_tool("conversation_create", {
-                "agent_id": event["agent_id"], "session_id": session, "datapack_id": self.datapack_id,
-                "title": f"{TAG} session {session}",
-            })
-            conv = _first_id(payload) or session
-            self._conversations[session] = conv
+        conv = self._conversation(session, event["agent_id"])
         self.client.call_tool("conversation_add_message", {
             "conversation_id": conv, "agent_id": event["agent_id"], "datapack_id": self.datapack_id,
             "input": event["input_text"], "output": event["output_text"],
             "reasoning": event.get("reasoning"), "plan": event.get("plan"), "seed": event.get("seed"),
         })
-        if event.get("tokens"):
+        if event.get("tokens") and "track_token_usage" in self.client.tool_names():
             self.client.call_tool("track_token_usage", {
                 "conversation_id": conv, "name": event["tool"], "input_tokens": event["tokens"],
                 "output_tokens": 0, "total_tokens": event["tokens"], "model": "repomemguard-context",
