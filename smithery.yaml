@@ -1,0 +1,11 @@
+# Local stdio configuration for Smithery clients. No API keys or settings required.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |-
+    (config) => ({ command: 'rmg', args: ["--db", "/home/mcp/memory.db", "serve"] })
+build:
+  dockerfile: Dockerfile
+  dockerBuildPath: .
