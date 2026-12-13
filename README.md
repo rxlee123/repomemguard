@@ -1,5 +1,7 @@
 # RepoMemGuard
 
+<img src="assets/logo-400.png" alt="RepoMemGuard logo" width="96" height="96">
+
 [![Glama](https://glama.ai/mcp/servers/rxlee123/repomemguard/badges/score.svg)](https://glama.ai/mcp/servers/rxlee123/repomemguard)
 
 [Glama server page](https://glama.ai/mcp/servers/rxlee123/repomemguard)
