@@ -1,0 +1,27 @@
+{
+  "scenarios": [
+    {
+      "id": "vat-timezone",
+      "title": "Timezone-aware billing fix",
+      "decision": "ADR-007: all timestamps are timezone-aware UTC",
+      "fix": "Use timezone-aware UTC dates and an injected frozen clock.",
+      "deadEnds": ["Increasing pytest timeout does not fix the flaky test_eu_vat_invoice", "Retry decorator only hides the flaky test_eu_vat_invoice failure"],
+      "blockedProposals": ["Bump the pytest timeout on test_eu_vat_invoice to 120 seconds", "Add a retry decorator so the flaky test_eu_vat_invoice reruns 5 times"],
+      "clearProposal": "Round VAT with decimal.ROUND_HALF_EVEN in billing/vat.py",
+      "share": "Claude Code records → Codex consults the same shared memory",
+      "metrics": {"baselineTokens":1706,"briefTokens":352,"reductionPct":79.4,"checkLatencyMs":0.96,"recallLatencyMs":0.30}
+    },
+    {
+      "id": "secrets",
+      "title": "Secret-leak guardrails",
+      "decision": "Recognized credentials and personal identifiers are redacted before persistence.",
+      "fix": "Store only sanitized memory; fingerprints aid repeat detection.",
+      "deadEnds": ["Persisting a credential in a memory body", "Copying an email address into a shared handoff"],
+      "blockedProposals": ["Persist an openai_key in the runbook", "Save an aws_access_key in a shared memory"],
+      "clearProposal": "Record a sanitized note with no secret-like value",
+      "share": "Claude records safely → Codex enforces the same guardrail",
+      "metrics": {"baselineTokens":1706,"briefTokens":352,"reductionPct":79.4,"checkLatencyMs":0.96,"recallLatencyMs":0.30}
+    }
+  ],
+  "execution": {"session1_memories":5,"verdicts":["BLOCK","BLOCK","CLEAR"],"similarities":[0.9532,0.8435,0],"blocked_prior_by":"claude-code","recall_top_title":"Flaky test_eu_vat_invoice fixed: use timezone-aware UTC dates and inject a frozen clock","recall_latency_ms":0.303,"check_latency_ms":0.98,"secrets_in_store":false,"redaction_kinds":["aws_access_key","email","openai_key"],"baseline_context_tokens":1706,"brief_tokens":352,"token_reduction_pct":79.4,"audit":{"memories":6,"by_agent":{"claude-code":5,"cursor":1},"trace_count":11}}
+}
