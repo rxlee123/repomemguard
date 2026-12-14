@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t repomemguard:test .
+      - run: docker build --network=none -t repomemguard:test .
       - run: python3 tests/docker_stdio.py repomemguard:test
   test:
     runs-on: ubuntu-latest
