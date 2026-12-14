@@ -12,6 +12,11 @@ requires-python = ">=3.10"
 dependencies = []
 authors = [{ name = "RannyX" }]
 
+[project.urls]
+Homepage = "https://rxlee123.github.io/repomemguard/"
+Repository = "https://github.com/rxlee123/repomemguard"
+Documentation = "https://rxlee123.github.io/repomemguard/"
+
 [project.scripts]
 rmg = "repomemguard.cli:main"
 
