@@ -1,1 +1,8 @@
-{"$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["rxlee123"]}
+{
+  "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "maintainers": ["rxlee123"],
+  "name": "repomemguard",
+  "description": "Cross-session engineering memory and dead-end prevention for coding agents",
+  "repository": "https://github.com/rxlee123/repomemguard",
+  "license": "MIT"
+}
